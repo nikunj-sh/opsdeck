@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>OpsDeck — Terminal & DevOps Cheat-Sheet & Command Generator</title>
-  <meta name="description" content="OpsDeck: an offline, client-side DevOps cheat-sheet and interactive CLI command generator for Kubernetes, Linux, Docker, Git and Networking." />
+  <meta name="description" content="OpsDeck: an offline, client-side DevOps cheat-sheet, interactive CLI command generator and DevOps/SRE prompt library for Claude Code and other AI assistants." />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -105,6 +105,16 @@
           </div>
         </div>
 
+        <!-- View toggle: Commands | Prompts -->
+        <div class="flex shrink-0 items-center rounded-lg border border-zinc-800 bg-zinc-900/70 p-0.5 text-xs font-medium">
+          <button @click="setView('commands')" :class="view==='commands' ? 'bg-emerald-500 text-zinc-950' : 'text-zinc-400 hover:text-zinc-100'" class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition" title="Commands">
+            <i class="fa-solid fa-terminal text-[11px]"></i><span class="hidden sm:inline">Commands</span>
+          </button>
+          <button @click="setView('prompts')" :class="view==='prompts' ? 'bg-violet-400 text-zinc-950' : 'text-zinc-400 hover:text-zinc-100'" class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition" title="Prompts">
+            <i class="fa-solid fa-wand-magic-sparkles text-[11px]"></i><span class="hidden sm:inline">Prompts</span>
+          </button>
+        </div>
+
         <!-- Search -->
         <div class="relative flex-1 max-w-2xl mx-auto">
           <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 text-sm"></i>
@@ -114,7 +124,7 @@
             @input="runSearch()"
             @keydown.escape="query=''; runSearch(); $event.target.blur()"
             type="text"
-            placeholder="Search commands, builders, tags…"
+            :placeholder="view==='prompts' ? 'Search prompts, categories, tags…' : 'Search commands, builders, tags…'"
             class="w-full rounded-lg border border-zinc-800 bg-zinc-900/70 py-2.5 pl-10 pr-24 text-sm text-zinc-100 placeholder-zinc-500 outline-none transition focus:border-emerald-500/60 focus:ring-1 focus:ring-emerald-500/40 font-mono"
           />
           <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -137,8 +147,8 @@
         </div>
       </div>
 
-      <!-- Category pills -->
-      <div class="flex items-center gap-2 overflow-x-auto pb-3 pt-0.5 -mx-1 px-1 scrollbar-none">
+      <!-- Category pills (commands) -->
+      <div x-show="view==='commands'" class="flex items-center gap-2 overflow-x-auto pb-3 pt-0.5 -mx-1 px-1 scrollbar-none">
         <template x-for="cat in categories" :key="cat.id">
           <button
             @click="setCategory(cat.id)"
@@ -158,6 +168,28 @@
           </button>
         </template>
       </div>
+
+      <!-- Category pills (prompts) -->
+      <div x-show="view==='prompts'" x-cloak class="flex items-center gap-2 overflow-x-auto pb-3 pt-0.5 -mx-1 px-1 scrollbar-none">
+        <template x-for="cat in promptCategories" :key="cat.id">
+          <button
+            @click="setPromptCategory(cat.id)"
+            :class="activePromptCategory === cat.id
+              ? 'border-transparent bg-gradient-to-r ' + cat.grad + ' text-zinc-950 shadow'
+              : 'border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:text-zinc-100 hover:border-zinc-700'"
+            class="group inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-medium transition"
+          >
+            <i :class="cat.icon" class="text-[11px]"></i>
+            <span x-text="cat.label"></span>
+            <span
+              x-show="cat.id !== 'all'"
+              :class="activePromptCategory === cat.id ? 'bg-zinc-950/20 text-zinc-900' : 'bg-zinc-800 text-zinc-500'"
+              class="ml-0.5 rounded-full px-1.5 text-[10px] font-mono"
+              x-text="countForPrompt(cat.id)"
+            ></span>
+          </button>
+        </template>
+      </div>
     </div>
   </header>
 
@@ -173,10 +205,12 @@
           100% client-side · offline-capable · zero telemetry
         </div>
         <h1 class="font-mono text-3xl sm:text-4xl font-bold tracking-tight text-zinc-100">
-          Stop googling flags. <span class="text-emerald-400 cursor">Build the command.</span>
+          <span x-text="view==='prompts' ? 'Stop rewriting prompts.' : 'Stop googling flags.'">Stop googling flags.</span>
+          <span :class="view==='prompts' ? 'text-violet-400' : 'text-emerald-400'" class="text-emerald-400 cursor" x-text="view==='prompts' ? 'Fill in the blanks.' : 'Build the command.'">Build the command.</span>
         </h1>
         <p class="mt-3 text-zinc-400 text-sm sm:text-base leading-relaxed">
-          Interactive command builders and a curated snippet vault for Kubernetes, Linux, Docker, Git & TLS.
+          Interactive command builders and a curated snippet vault for Kubernetes, Linux, Docker, Git & TLS —
+          plus a DevOps/SRE prompt library for Claude Code or any AI assistant.
           Everything runs in your browser — paste secrets safely, they never leave the tab.
         </p>
         <div class="mt-5 flex flex-wrap items-center gap-3 text-xs text-zinc-500">
@@ -184,6 +218,7 @@
           <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-keyboard text-sky-400"></i> <kbd class="rounded border border-zinc-700 bg-zinc-800/60 px-1.5 py-0.5 font-mono">/</kbd> to focus</span>
           <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-copy text-emerald-400"></i> One-click copy</span>
           <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-floppy-disk text-fuchsia-400"></i> Custom snippets saved locally</span>
+          <button @click="setView('prompts')" class="inline-flex items-center gap-1.5 hover:text-violet-300 transition"><i class="fa-solid fa-wand-magic-sparkles text-violet-400"></i> SRE prompt library</button>
         </div>
       </div>
     </div>
@@ -192,7 +227,7 @@
   <main class="mx-auto max-w-7xl px-4 sm:px-6 py-10 space-y-14">
 
     <!-- ================= SEARCH RESULTS (only while searching) ================= -->
-    <section x-show="query.trim().length" x-cloak>
+    <section x-show="view==='commands' && query.trim().length" x-cloak>
       <div class="flex items-center gap-3 mb-5">
         <h2 class="font-mono text-lg font-semibold text-zinc-100">
           <i class="fa-solid fa-magnifying-glass text-emerald-400 mr-1"></i>
@@ -238,7 +273,7 @@
     </section>
 
     <!-- ================= DEFAULT VIEW (hidden while searching) ================= -->
-    <div x-show="!query.trim().length" class="space-y-16">
+    <div x-show="view==='commands' && !query.trim().length" class="space-y-16">
 
       <!-- ========== INTERACTIVE BUILDERS ========== -->
       <section x-show="showSection('builders')">
@@ -689,6 +724,132 @@
       </section>
 
     </div>
+
+    <!-- ================= PROMPT LIBRARY VIEW ================= -->
+    <div x-show="view==='prompts'" x-cloak class="space-y-12">
+
+      <!-- ========== YOUR PROMPTS (form) ========== -->
+      <section x-show="!query.trim().length">
+        <div class="flex items-center gap-3">
+          <div class="grid h-9 w-9 place-items-center rounded-lg bg-fuchsia-500/10 border border-fuchsia-500/20"><i class="fa-solid fa-star text-fuchsia-400"></i></div>
+          <div class="flex-1">
+            <h2 class="font-mono text-xl font-bold text-zinc-100">Your Prompts</h2>
+            <p class="text-xs text-zinc-500"><span x-text="customPrompts.length"></span> saved to <span class="font-mono">localStorage</span> — shown first in the library below.</p>
+          </div>
+          <button @click="promptForm.open = !promptForm.open" class="inline-flex items-center gap-2 rounded-lg border border-fuchsia-500/40 bg-fuchsia-500/10 px-3 py-2 text-xs font-medium text-fuchsia-200 hover:bg-fuchsia-500/20 transition">
+            <i class="fa-solid" :class="promptForm.open ? 'fa-xmark' : 'fa-plus'"></i>
+            <span x-text="promptForm.open ? 'Close' : 'Add prompt'"></span>
+          </button>
+        </div>
+
+        <div x-show="promptForm.open" x-cloak x-collapse class="mt-5 rounded-2xl border border-fuchsia-500/20 bg-zinc-900/40 p-4">
+          <div class="grid gap-3 sm:grid-cols-2">
+            <label class="block">
+              <span class="text-[11px] uppercase tracking-wide text-zinc-500">Title</span>
+              <input x-model="promptForm.title" placeholder="Debug our payments queue" class="mt-1 w-full rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 outline-none focus:border-fuchsia-500/60" />
+            </label>
+            <label class="block">
+              <span class="text-[11px] uppercase tracking-wide text-zinc-500">Category</span>
+              <select x-model="promptForm.category" class="mt-1 w-full rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 outline-none focus:border-fuchsia-500/60">
+                <template x-for="c in promptCategories.filter(c=>c.id!=='all')" :key="c.id"><option :value="c.id" x-text="c.label"></option></template>
+              </select>
+            </label>
+            <label class="block sm:col-span-2">
+              <span class="text-[11px] uppercase tracking-wide text-zinc-500">Description</span>
+              <input x-model="promptForm.description" placeholder="When to use it…" class="mt-1 w-full rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 outline-none focus:border-fuchsia-500/60" />
+            </label>
+            <label class="block sm:col-span-2">
+              <span class="text-[11px] uppercase tracking-wide text-zinc-500">Prompt — use <span class="font-mono normal-case text-amber-300">{{name}}</span> for fill-in fields</span>
+              <textarea x-model="promptForm.body" rows="6" spellcheck="false" placeholder="Queue {{queue}} in {{env}} is backing up. Find out why…" class="mt-1 w-full rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-2 text-xs font-mono text-zinc-200 outline-none focus:border-fuchsia-500/60 resize-y"></textarea>
+            </label>
+            <label class="block sm:col-span-2">
+              <span class="text-[11px] uppercase tracking-wide text-zinc-500">Tags (comma separated)</span>
+              <input x-model="promptForm.tags" placeholder="queue, rabbitmq, prod" class="mt-1 w-full rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs font-mono text-zinc-100 outline-none focus:border-fuchsia-500/60" />
+            </label>
+          </div>
+          <div class="mt-3 flex items-center gap-2">
+            <button @click="savePrompt()" class="inline-flex items-center gap-2 rounded-md bg-fuchsia-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-fuchsia-400 transition"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+            <button @click="resetPromptForm()" class="rounded-md border border-zinc-800 px-3 py-1.5 text-xs text-zinc-400 hover:text-zinc-100 transition">Reset</button>
+            <span x-show="promptForm.err" x-text="promptForm.err" class="text-xs text-red-400"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== PROMPT LIBRARY / RESULTS ========== -->
+      <section>
+        <div class="flex flex-wrap items-center gap-3 mb-6">
+          <div class="grid h-9 w-9 place-items-center rounded-lg bg-violet-500/10 border border-violet-500/20">
+            <i class="fa-solid text-violet-400" :class="query.trim() ? 'fa-magnifying-glass' : 'fa-wand-magic-sparkles'"></i>
+          </div>
+          <div class="flex-1 min-w-[12rem]">
+            <h2 class="font-mono text-xl font-bold text-zinc-100" x-text="query.trim() ? 'Prompt Results' : 'Prompt Library'"></h2>
+            <p class="text-xs text-zinc-500" x-text="promptList.length + ' prompts · fill the fields, then copy for Claude Code, Claude.ai or any assistant'"></p>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs text-zinc-400 cursor-pointer select-none" title="Append read-only-first safety rules to every copied prompt">
+            <span class="switch" :class="guardrails ? 'bg-emerald-500' : 'bg-zinc-700'" @click.prevent="toggleGuardrails()">
+              <span class="switch-knob" :style="guardrails ? 'transform: translateX(1.1rem)' : ''"></span>
+            </span>
+            <span @click.prevent="toggleGuardrails()"><i class="fa-solid fa-shield-halved text-emerald-400 mr-1"></i>Safety guardrails</span>
+          </label>
+        </div>
+
+        <template x-if="promptList.length === 0">
+          <div class="rounded-xl border border-dashed border-zinc-800 bg-zinc-900/30 p-10 text-center">
+            <i class="fa-solid fa-ghost text-3xl text-zinc-700"></i>
+            <p class="mt-3 text-sm text-zinc-500">No prompts match<span x-show="query.trim()"> <span class="font-mono text-zinc-300" x-text="query"></span></span>.</p>
+          </div>
+        </template>
+
+        <div class="grid gap-4 lg:grid-cols-2">
+          <template x-for="item in promptList" :key="item.id">
+            <div class="card group rounded-xl border bg-zinc-900/40 p-4 flex flex-col" :class="item.custom ? 'border-fuchsia-500/25' : 'border-zinc-800'">
+              <div class="flex items-start justify-between gap-2 mb-1.5">
+                <div class="flex items-center gap-2 min-w-0">
+                  <i :class="promptCatIcon(item.category)" class="text-xs shrink-0"></i>
+                  <h3 class="font-mono text-sm font-semibold text-zinc-100 truncate" x-html="highlight(item.title)"></h3>
+                  <span x-show="item.custom" class="shrink-0 rounded bg-fuchsia-500/10 px-1.5 py-0.5 text-[10px] font-mono text-fuchsia-300">yours</span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button @click="copyPrompt(item, $event)" class="grid h-7 w-7 place-items-center rounded-md border border-zinc-800 text-zinc-400 hover:text-emerald-300 hover:border-emerald-500/40 transition" title="Copy filled-in prompt">
+                    <i class="fa-regular fa-copy text-xs"></i>
+                  </button>
+                  <button @click="copyClaudeCommand(item, $event)" class="grid h-7 w-7 place-items-center rounded-md border border-zinc-800 text-zinc-400 hover:text-orange-300 hover:border-orange-500/40 transition" :title="'Copy shell command that installs it as the Claude Code command /' + aliasName(item.title)">
+                    <i class="fa-solid fa-asterisk text-xs"></i>
+                  </button>
+                  <button x-show="item.custom" @click="deletePrompt(item.id)" class="grid h-7 w-7 place-items-center rounded-md border border-zinc-800 text-zinc-400 hover:text-red-400 hover:border-red-500/40 transition" title="Delete">
+                    <i class="fa-regular fa-trash-can text-xs"></i>
+                  </button>
+                </div>
+              </div>
+              <p class="text-xs text-zinc-500 mb-3 leading-relaxed" x-html="highlight(item.description)"></p>
+
+              <!-- fill-in fields -->
+              <div x-show="item.vars.length" class="grid gap-2 sm:grid-cols-2 mb-3">
+                <template x-for="v in item.vars" :key="v.name">
+                  <label class="block" :class="v.long ? 'sm:col-span-2' : ''">
+                    <span class="text-[10px] uppercase tracking-wide text-zinc-500" x-text="v.label"></span>
+                    <template x-if="v.long">
+                      <textarea x-model="promptVars[item.id][v.name]" rows="3" spellcheck="false" :placeholder="'Paste ' + v.label + ' here (optional — an agent can gather it)'" class="mt-1 w-full rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-[11px] font-mono text-sky-200 outline-none focus:border-violet-500/60 resize-y"></textarea>
+                    </template>
+                    <template x-if="!v.long">
+                      <input x-model="promptVars[item.id][v.name]" :placeholder="v.name" spellcheck="false" class="mt-1 w-full rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-[11px] font-mono text-sky-200 outline-none focus:border-violet-500/60" />
+                    </template>
+                  </label>
+                </template>
+              </div>
+
+              <!-- live preview -->
+              <pre @click="copyPrompt(item, $event)" title="Click to copy" class="cmd-block mt-auto max-h-72 overflow-auto cursor-pointer rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-[11px] leading-relaxed font-mono text-zinc-300 whitespace-pre-wrap hover:border-violet-500/30 transition"><code x-html="renderPrompt(item)"></code></pre>
+
+              <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+                <template x-for="t in item.tags" :key="t"><span class="rounded bg-zinc-800/70 px-1.5 py-0.5 text-[10px] font-mono text-zinc-400" x-text="'#'+t"></span></template>
+                <span class="ml-auto text-[10px] font-mono text-zinc-600" x-text="'/' + aliasName(item.title)"></span>
+              </div>
+            </div>
+          </template>
+        </div>
+      </section>
+    </div>
   </main>
 
   <!-- ============ FOOTER ============ -->
@@ -726,6 +887,34 @@
         ],
         activeCategory: 'all',
 
+        /* ---------- view: commands | prompts ---------- */
+        view: 'commands',
+        VIEW_KEY: 'opsdeck.view',
+
+        /* ---------- prompt library ---------- */
+        promptCategories: [
+          { id: 'all',                label: 'All',                icon: 'fa-solid fa-border-all',       grad: 'from-zinc-200 to-zinc-400',     color: 'text-zinc-400' },
+          { id: 'Incident Response',  label: 'Incident Response',  icon: 'fa-solid fa-bell',             grad: 'from-red-400 to-rose-500',      color: 'text-red-400' },
+          { id: 'Kubernetes',         label: 'Kubernetes',         icon: 'fa-solid fa-dharmachakra',     grad: 'from-sky-400 to-sky-600',       color: 'text-sky-400' },
+          { id: 'IaC',                label: 'IaC (Terraform / Helm)', icon: 'fa-solid fa-cubes',        grad: 'from-violet-400 to-purple-500', color: 'text-violet-400' },
+          { id: 'CI/CD',              label: 'CI/CD',              icon: 'fa-solid fa-code-branch',      grad: 'from-amber-400 to-orange-500',  color: 'text-amber-400' },
+          { id: 'Observability',      label: 'Observability',      icon: 'fa-solid fa-chart-line',       grad: 'from-emerald-400 to-teal-500',  color: 'text-emerald-400' },
+          { id: 'Security',           label: 'Security',           icon: 'fa-solid fa-user-shield',      grad: 'from-rose-400 to-pink-500',     color: 'text-rose-400' },
+          { id: 'Cloud Cost',         label: 'Cloud Cost',         icon: 'fa-solid fa-coins',            grad: 'from-lime-300 to-green-500',    color: 'text-lime-400' },
+          { id: 'Postmortems & Docs', label: 'Postmortems & Docs', icon: 'fa-solid fa-file-lines',       grad: 'from-indigo-400 to-blue-500',   color: 'text-indigo-400' },
+          { id: 'Scripting',          label: 'Scripting',          icon: 'fa-solid fa-code',             grad: 'from-teal-300 to-cyan-500',     color: 'text-teal-300' },
+        ],
+        activePromptCategory: 'all',
+        prompts: [],
+        customPrompts: [],
+        promptVars: {},
+        promptFuse: null,
+        promptResults: [],
+        guardrails: true,
+        GUARDRAILS_KEY: 'opsdeck.guardrails',
+        PROMPTS_KEY: 'opsdeck.prompts.v1',
+        promptForm: { open: false, title: '', category: 'Incident Response', description: '', body: '', tags: '', err: '' },
+
         /* ---------- data ---------- */
         snippets: [],
 
@@ -758,7 +947,14 @@
           this.snippets = SNIPPETS.map((s, i) => ({ id: 'v' + i, ...s }));
           this.loadCustom();
           this.buildIndex();
-          window.addEventListener('storage', () => this.loadCustom());
+          this.prompts = PROMPTS.map((p, i) => this.prepPrompt({ id: 'p' + i, ...p }));
+          this.loadPrompts();
+          this.buildPromptIndex();
+          try {
+            if (localStorage.getItem(this.VIEW_KEY) === 'prompts') this.view = 'prompts';
+            if (localStorage.getItem(this.GUARDRAILS_KEY) === 'off') this.guardrails = false;
+          } catch (_) {}
+          window.addEventListener('storage', () => { this.loadCustom(); this.loadPrompts(); this.buildPromptIndex(); this.buildIndex(); });
         },
 
         buildIndex() {
@@ -780,6 +976,10 @@
         /* ================= SEARCH ================= */
         runSearch() {
           const q = this.query.trim();
+          if (this.view === 'prompts') {
+            this.promptResults = q ? this.promptFuse.search(q).map(r => r.item) : [];
+            return;
+          }
           if (!q) { this.searchResults = []; return; }
           let res = this.fuse.search(q).map(r => r.item);
           if (this.activeCategory !== 'all') res = res.filter(i => i.category === this.activeCategory);
@@ -834,8 +1034,9 @@
         },
 
         /* ================= COPY ================= */
-        async copy(text, ev, msg = 'Copied to clipboard') {
-          const clean = String(text).replace(/^\s*\$\s+/gm, '').trim();
+        // raw=true copies the text verbatim (prompts may legitimately contain "$1 " etc.)
+        async copy(text, ev, msg = 'Copied to clipboard', raw = false) {
+          const clean = raw ? String(text) : String(text).replace(/^\s*\$\s+/gm, '').trim();
           try {
             await navigator.clipboard.writeText(clean);
           } catch (_) {
@@ -1017,6 +1218,158 @@
           })[this.ssl.op] || '';
         },
 
+
+        /* ================= PROMPT LIBRARY ================= */
+        setView(v) {
+          this.view = v;
+          try { localStorage.setItem(this.VIEW_KEY, v); } catch (_) {}
+          this.runSearch();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+        setPromptCategory(id) { this.activePromptCategory = id; },
+        countForPrompt(id) { return [...this.prompts, ...this.customPrompts].filter(p => p.category === id).length; },
+        promptCatIcon(cat) {
+          const c = this.promptCategories.find(c => c.id === cat);
+          return c ? c.icon + ' ' + c.color : 'fa-solid fa-wand-magic-sparkles text-zinc-400';
+        },
+        toggleGuardrails() {
+          this.guardrails = !this.guardrails;
+          try { localStorage.setItem(this.GUARDRAILS_KEY, this.guardrails ? 'on' : 'off'); } catch (_) {}
+        },
+
+        get promptList() {
+          const list = this.query.trim() ? this.promptResults : [...this.customPrompts, ...this.prompts];
+          return this.activePromptCategory === 'all' ? list : list.filter(p => p.category === this.activePromptCategory);
+        },
+
+        // Attach parsed fill-in fields to a prompt and make sure it has reactive field state.
+        prepPrompt(p) {
+          const long = p.long || [];
+          const seen = new Set(), vars = [];
+          for (const m of String(p.body).matchAll(VAR_RE)) {
+            if (seen.has(m[1])) continue;
+            seen.add(m[1]);
+            vars.push({ name: m[1], label: m[1].replace(/_/g, ' '), long: long.includes(m[1]) });
+          }
+          p.vars = vars;
+          p.tags = p.tags || [];
+          if (!this.promptVars[p.id]) this.promptVars[p.id] = Object.fromEntries(vars.map(v => [v.name, '']));
+          return p;
+        },
+        buildPromptIndex() {
+          this.promptFuse = new Fuse([...this.customPrompts, ...this.prompts], {
+            includeScore: true,
+            threshold: 0.38,
+            ignoreLocation: true,
+            keys: [
+              { name: 'title', weight: 0.4 },
+              { name: 'tags', weight: 0.25 },
+              { name: 'description', weight: 0.2 },
+              { name: 'category', weight: 0.1 },
+              { name: 'body', weight: 0.1 },
+            ],
+          });
+        },
+
+        // Plain-text prompt with fields substituted (blank fields stay as {{name}}).
+        filledPrompt(item) {
+          const vals = this.promptVars[item.id] || {};
+          let out = String(item.body).replace(VAR_RE, (m, n) => (vals[n] || '').trim() || m);
+          if (this.guardrails) out += '\n\n' + GUARDRAILS;
+          return out;
+        },
+        blankCount(item) {
+          const vals = this.promptVars[item.id] || {};
+          return item.vars.filter(v => !(vals[v.name] || '').trim()).length;
+        },
+        // HTML preview: filled values in sky, blank fields in amber, guardrails dimmed.
+        renderPrompt(item) {
+          const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+          const vals = this.promptVars[item.id] || {};
+          const body = String(item.body);
+          let html = '', last = 0;
+          for (const m of body.matchAll(VAR_RE)) {
+            html += esc(body.slice(last, m.index));
+            const v = (vals[m[1]] || '').trim();
+            html += v
+              ? '<span class="text-sky-300">' + esc(v) + '</span>'
+              : '<span class="rounded bg-amber-500/10 px-0.5 text-amber-300">' + esc(m[0]) + '</span>';
+            last = m.index + m[0].length;
+          }
+          html += esc(body.slice(last));
+          if (this.guardrails) html += '\n\n<span class="text-zinc-500">' + esc(GUARDRAILS) + '</span>';
+          return html;
+        },
+        copyPrompt(item, ev) {
+          const blanks = this.blankCount(item);
+          this.copy(this.filledPrompt(item), ev,
+            blanks ? `Copied prompt · ${blanks} field${blanks === 1 ? '' : 's'} left blank` : 'Copied prompt', true);
+        },
+
+        // Build a Claude Code custom slash command (.claude/commands/<slug>.md).
+        // Short fields become positional args ($1, $2…); long fields (logs, plans…) are
+        // left for the agent to gather itself, since they don't fit on a command line.
+        claudeCommandFile(item) {
+          const short = item.vars.filter(v => !v.long).map(v => v.name);
+          let body = String(item.body).replace(VAR_RE, (m, n) => {
+            const i = short.indexOf(n);
+            return i >= 0 ? '$' + (i + 1) : `[${n.replace(/_/g, ' ')}: not provided — gather it yourself with read-only commands, or ask me to paste it]`;
+          });
+          if (this.guardrails) body += '\n\n' + GUARDRAILS;
+          const yq = s => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+          let fm = '---\ndescription: ' + yq(item.description || item.title) + '\n';
+          if (short.length) fm += 'argument-hint: ' + yq(short.map(n => '<' + n + '>').join(' ')) + '\n';
+          fm += '---\n\n';
+          return fm + body + '\n';
+        },
+        copyClaudeCommand(item, ev) {
+          const slug = this.aliasName(item.title);
+          const path = `.claude/commands/${slug}.md`;
+          const cmd = `mkdir -p .claude/commands && cat > ${path} <<'OPSDECK_EOF'\n${this.claudeCommandFile(item)}OPSDECK_EOF\n`;
+          this.copy(cmd, ev, `Copied installer → run it, then use /${slug} in Claude Code`, true);
+        },
+
+        loadPrompts() {
+          try {
+            const raw = localStorage.getItem(this.PROMPTS_KEY);
+            this.customPrompts = (raw ? JSON.parse(raw) : []).map(p => this.prepPrompt({ ...p, custom: true }));
+          } catch (e) { this.customPrompts = []; }
+        },
+        persistPrompts() {
+          const plain = this.customPrompts.map(({ id, title, category, description, body, tags }) => ({ id, title, category, description, body, tags }));
+          localStorage.setItem(this.PROMPTS_KEY, JSON.stringify(plain));
+          this.buildPromptIndex();
+          this.runSearch();
+        },
+        savePrompt() {
+          const f = this.promptForm;
+          f.err = '';
+          if (!f.title.trim() || !f.body.trim()) { f.err = 'Title and prompt are required.'; return; }
+          const tags = f.tags.split(',').map(t => t.trim().replace(/^#/, '')).filter(Boolean);
+          this.customPrompts.unshift(this.prepPrompt({
+            id: 'cp' + Date.now(),
+            custom: true,
+            title: f.title.trim(),
+            category: f.category,
+            description: f.description.trim() || 'Custom prompt',
+            body: f.body.trim(),
+            tags: tags.length ? tags : ['custom'],
+          }));
+          this.persistPrompts();
+          this.resetPromptForm();
+          f.open = false;
+          this.showToast('Prompt saved locally');
+        },
+        deletePrompt(id) {
+          this.customPrompts = this.customPrompts.filter(p => p.id !== id);
+          delete this.promptVars[id];
+          this.persistPrompts();
+          this.showToast('Prompt deleted');
+        },
+        resetPromptForm() {
+          Object.assign(this.promptForm, { title: '', category: 'Incident Response', description: '', body: '', tags: '', err: '' });
+        },
+
         /* ================= CUSTOM SNIPPETS ================= */
         STORAGE_KEY: 'opsdeck.custom.v1',
         loadCustom() {
@@ -1117,6 +1470,492 @@
       { title: 'Generate self-signed cert', category: 'Networking & SSL', description: 'One-liner self-signed cert + key valid for a year.', command: 'openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 365 -subj "/CN=localhost"', tags: ['openssl','self-signed','tls'] },
       { title: 'Show listening + established', category: 'Networking & SSL', description: 'All TCP connections with state and process.', command: 'ss -tanp', tags: ['ss','tcp','connections'] },
       { title: 'Verify cert against a CA', category: 'Networking & SSL', description: 'Confirm a certificate chains to a given CA bundle.', command: 'openssl verify -CAfile ca-bundle.crt cert.pem', tags: ['openssl','verify','ca'] },
+    ];
+
+    /* ================= PROMPT LIBRARY DATA ================= */
+    // Fill-in fields use {{name}}. Fields listed in `long` render as textareas and,
+    // in Claude Code exports, are left for the agent to gather itself.
+    const VAR_RE = /\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g;
+
+    const GUARDRAILS = `Guardrails:
+- Start with read-only commands (get, describe, logs, list, plan). Show me each command before you run it.
+- Ask for explicit confirmation before anything that changes state (apply, delete, scale, rollout, restart, terraform apply/destroy, DNS or IAM changes).
+- Never print, log or echo secret values, tokens or private keys; redact them in any output.
+- If you are unsure or lack access, say so and tell me what you need instead of guessing.`;
+
+    const PROMPTS = [
+      /* ---- Incident Response ---- */
+      { title: 'Triage a live incident', category: 'Incident Response', tags: ['incident','on-call','triage'],
+        description: 'Structured first 15 minutes: scope, recent changes, signals, ranked hypotheses and mitigation.',
+        body: `You are the on-call SRE helping me triage a live incident.
+
+Service: {{service}}
+Environment: {{env}}
+Symptom: {{symptom}}
+Started at (approx.): {{started_at}}
+
+Work through this in order and keep each step short:
+1. Scope: which users, regions or endpoints are affected, and how badly? Is it getting worse?
+2. Recent changes: deploys, config or feature-flag changes, infra changes and dependency incidents in the hour before it started.
+3. Signals: check the error rate, latency, saturation (CPU, memory, connections, queue depth) and the health of upstream dependencies.
+4. Hypotheses: list the top 3 likely causes, ranked, with the evidence for and against each one.
+5. Mitigation: suggest the fastest safe way to stop the impact (rollback, failover, scale out, disable a flag) before root-causing.
+6. Next steps: tell me what to check next and what to post in the incident channel.
+
+While the incident is active, stopping the impact matters more than finding the root cause.` },
+
+      { title: 'Build an incident timeline', category: 'Incident Response', tags: ['incident','timeline','logs'], long: ['logs'],
+        description: 'Turn raw logs, alerts and chat excerpts into a UTC timeline with TTD/TTM.',
+        body: `Build a precise incident timeline for: {{incident}}
+
+Raw material (logs, alerts, chat excerpts, deploy events):
+{{logs}}
+
+Instructions:
+- Output a table: time (UTC) | source | event | significance.
+- Normalize all timestamps to UTC and sort chronologically.
+- Mark the key moments: first anomaly, first alert, detection by a human, mitigation started, impact ended, all clear.
+- Compute time-to-detect, time-to-mitigate and total impact duration.
+- Flag gaps or contradictions in the data instead of filling them with guesses.` },
+
+      { title: 'Draft a status-page update', category: 'Incident Response', tags: ['incident','comms','status-page'],
+        description: 'Calm, customer-facing update with no speculation — two length variants.',
+        body: `Write a customer-facing status page update.
+
+Affected service: {{service}}
+Customer impact: {{impact}}
+Current status (investigating / identified / monitoring / resolved): {{status}}
+Next update in: {{next_update}}
+
+Rules:
+- Plain language, calm and factual, under 80 words.
+- Describe what customers are experiencing, not internal system names.
+- No speculation about root cause, no blame, no promises we can't keep.
+- End with when the next update will be posted.
+Give me 2 variants: one concise and one slightly more detailed.` },
+
+      { title: 'Rollback decision & plan', category: 'Incident Response', tags: ['rollback','deploy','incident'],
+        description: 'Decide roll back vs. roll forward, check one-way changes, get a verified plan.',
+        body: `We suspect a recent change broke {{service}}. Change: {{change}}
+
+Help me decide quickly and safely whether to roll back:
+1. Correlate: does the start of the impact line up with the rollout? What evidence confirms or rules out the change?
+2. Rollback safety: are there DB migrations, schema or message format changes, cache or config changes that make a rollback unsafe or one-way?
+3. Options: roll back, roll forward with a fix, disable a feature flag, or shift traffic. Give the trade-offs of each.
+4. Plan: exact steps and commands for the recommended option, how to verify it worked, and how to abort if it doesn't.
+Do not execute the rollback; present the plan for my approval.` },
+
+      { title: 'What changed?', category: 'Incident Response', tags: ['change','deploy','audit'],
+        description: 'Collect every deploy, config, infra and dependency change in a time window.',
+        body: `Find everything that changed around {{service}} in the window {{window}}.
+
+Check, using read-only access:
+- Application deploys and image tag changes (git log, CI/CD history, kubectl rollout history)
+- Config, secret metadata (not values), feature flags and environment variables
+- Infrastructure: Terraform/Helm releases, autoscaling events, node pool or instance changes
+- Dependencies: upstream services, databases, third-party status pages, certificates, DNS
+Return a chronological list of changes with who or what made each one, and rank which are most likely related to the problem.` },
+
+      /* ---- Kubernetes ---- */
+      { title: 'Debug CrashLoopBackOff', category: 'Kubernetes', tags: ['crashloop','pods','debug'],
+        description: 'Evidence-first root cause for a crash-looping pod, with a proposed fix.',
+        body: `You are an SRE debugging a Kubernetes workload.
+Pod {{pod}} in namespace {{namespace}} is in CrashLoopBackOff.
+
+1. Gather evidence (read-only): describe the pod, current and --previous logs, recent events, and the owning Deployment's spec and rollout history.
+2. Classify the cause: application error, config or secret, failing probes, OOM, image, or a missing dependency.
+3. Give the most likely root cause and the exact evidence (log lines, exit codes, events) that supports it.
+4. Propose a fix with the exact commands or manifest diff, but don't run anything that changes state.` },
+
+      { title: 'Pod stuck in Pending', category: 'Kubernetes', tags: ['pending','scheduling','capacity'],
+        description: 'Find the scheduling constraint blocking a pod and the smallest fix.',
+        body: `Pod {{pod}} in namespace {{namespace}} is stuck in Pending.
+
+Find out why it can't be scheduled:
+- Read the scheduler events on the pod (FailedScheduling messages).
+- Compare its resource requests with allocatable capacity per node (kubectl describe nodes, kubectl top nodes).
+- Check nodeSelector, affinity/anti-affinity, taints and tolerations, and topology spread constraints.
+- Check PVC binding, the StorageClass and volume zone constraints.
+- Check ResourceQuota and LimitRange in the namespace, and whether the cluster autoscaler is trying to scale up.
+Tell me the blocking constraint and the smallest change that would let it schedule.` },
+
+      { title: 'Investigate OOMKilled', category: 'Kubernetes', tags: ['oom','memory','resources'],
+        description: 'Leak, spike or too-low limit? Runtime-aware analysis and new resource values.',
+        body: `Containers in {{workload}} (namespace {{namespace}}) keep getting OOMKilled.
+
+1. Confirm it: last state, exit code 137, restart counts and the memory limit per container.
+2. Compare the limit with actual usage over time (kubectl top, metrics) and find the pattern: steady growth (leak), spikes under load, or a limit that is simply too low.
+3. Check runtime specifics: JVM heap vs. container limit, Node/V8 heap size, Go GOMEMLIMIT, Python workers per pod.
+4. Recommend new requests and limits with your reasoning, plus any app-level fix.
+Show the proposed resources block as YAML.` },
+
+      { title: 'Review a manifest for prod', category: 'Kubernetes', tags: ['review','manifest','best-practices'], long: ['manifest'],
+        description: 'Production-readiness review: resources, probes, security, reliability, images.',
+        body: `Review this Kubernetes manifest for production readiness:
+
+{{manifest}}
+
+Check and report on:
+- Resources: requests and limits set and sensible
+- Probes: liveness, readiness and startup configured correctly (no liveness probe that depends on downstream services)
+- Security: runAsNonRoot, readOnlyRootFilesystem, dropped capabilities, no privileged containers, no hostPath, a dedicated service account
+- Reliability: replicas > 1, PodDisruptionBudget, anti-affinity or topology spread, graceful shutdown (preStop, terminationGracePeriodSeconds)
+- Images: pinned tag or digest, no :latest, pull policy
+- Config: no inlined secrets, consistent labels and annotations
+Output a table of severity (high/medium/low) | issue | fix, then the corrected manifest.` },
+
+      { title: 'Write an HPA + PDB', category: 'Kubernetes', tags: ['hpa','pdb','autoscaling'],
+        description: 'Autoscaling and disruption budget sized from the real Deployment, with reasoning.',
+        body: `Write a HorizontalPodAutoscaler and a PodDisruptionBudget for deployment {{deployment}} in namespace {{namespace}}.
+
+- Read the current Deployment first: replicas, resource requests, and whether metrics-server or a custom metrics adapter is available.
+- HPA (autoscaling/v2): target {{target_cpu}}% CPU utilisation, sensible min/max replicas, and a scale-down stabilisation window to avoid flapping.
+- PDB: keep enough replicas available during node drains without blocking drains entirely.
+- Explain each value you chose and any risks (for example, missing or too-low CPU requests make CPU-based scaling meaningless).
+Output both manifests as YAML and the command to validate them (kubectl apply --dry-run=server).` },
+
+      { title: 'Service unreachable', category: 'Kubernetes', tags: ['networking','dns','service'],
+        description: 'Layer-by-layer debug: endpoints, ports, DNS, NetworkPolicy, ingress/mesh.',
+        body: `{{client}} can't reach service {{service}} in namespace {{namespace}}.
+
+Debug it layer by layer and stop at the first failure:
+1. Endpoints: does the Service selector match ready pods? (kubectl get endpointslices)
+2. Ports: do port, targetPort and containerPort line up, and is the app listening on 0.0.0.0 rather than 127.0.0.1?
+3. DNS: does the name resolve from the client pod? Is CoreDNS healthy?
+4. NetworkPolicy: is traffic from the client's namespace and labels allowed in both directions?
+5. Ingress / mesh: Ingress rules, TLS, sidecar or mTLS policies, if present.
+Give me the exact commands for each step (using a temporary debug pod where needed) and the result to expect.` },
+
+      /* ---- IaC ---- */
+      { title: 'Explain a terraform plan', category: 'IaC', tags: ['terraform','plan','review'], long: ['plan_output'],
+        description: 'Danger list of destroys/replacements, blast radius and an apply verdict.',
+        body: `Explain this Terraform plan to me as a careful reviewer:
+
+{{plan_output}}
+
+1. Summary: counts of create / update / replace / destroy, grouped by module.
+2. Danger list: every destroy or replace (-/+), especially of stateful resources (databases, volumes, buckets, DNS, IAM, KMS keys). Explain which attribute forces each replacement.
+3. Unexpected changes: drift, changes outside the intended scope, or noisy diffs (tags, ordering) that could hide real ones.
+4. Blast radius: what could break during or after apply, and whether there will be downtime.
+5. Verdict: safe to apply / apply with care / do not apply, and what to change first (for example lifecycle prevent_destroy, moved blocks or create_before_destroy).` },
+
+      { title: 'Detect & reconcile drift', category: 'IaC', tags: ['terraform','drift','refresh'],
+        description: 'Refresh-only plan, classify each drifted resource, recommend code vs. reality.',
+        body: `Check for drift between Terraform and the real infrastructure in {{workspace}}.
+
+- Run terraform plan -refresh-only (read-only) and summarise every drifted resource.
+- Classify each one: manual console change, change made by another tool or controller, expected (autoscaling, provider-added tags), or unknown.
+- Recommend per resource: update the code to match reality, revert reality to match the code, or add ignore_changes. Explain why.
+- List the code changes needed. Don't run apply.` },
+
+      { title: 'Refactor into modules', category: 'IaC', tags: ['terraform','modules','refactor'],
+        description: 'Zero-diff module refactor using moved blocks — plan first, then edit.',
+        body: `Refactor the Terraform code in {{path}} into reusable modules without changing any real infrastructure.
+
+- Propose a module structure (inputs, outputs, what goes where) before writing any code.
+- Use moved blocks (or list the terraform state mv commands) so nothing gets destroyed and recreated.
+- Keep provider and backend config at the root, and pin module and provider versions.
+- Success criterion: terraform plan after the refactor shows no changes. Tell me how to verify that.
+Show the plan first and wait for my go-ahead before editing files.` },
+
+      { title: 'Review a Helm chart', category: 'IaC', tags: ['helm','chart','review'],
+        description: 'Lint, render and review templates, values and upgrade safety.',
+        body: `Review the Helm chart at {{chart_path}}.
+
+- Run helm lint and helm template with the default values and a production-like values file, and report any errors.
+- Check that values.yaml is documented, has sensible defaults and no hard-coded environment-specific values.
+- Check templates for resources, probes and securityContext, correct use of helpers, app.kubernetes.io/* labels, and checksum annotations so config changes roll the pods.
+- Check Chart.yaml versioning and dependency pinning.
+- Flag anything that would make helm upgrade fail or recreate resources unexpectedly.
+Output prioritised findings with suggested diffs.` },
+
+      { title: 'Safe terraform state surgery', category: 'IaC', tags: ['terraform','state','import'],
+        description: 'Backup, move/import/remove, verify and roll back — commands for you to review.',
+        body: `I need to change Terraform state for {{resource}}. Goal: {{goal}}
+
+Help me do it without destroying anything:
+1. Recommend the safest approach: moved / import / removed blocks in code (preferred), or terraform state mv / import / rm.
+2. Before anything else: the exact command to back up the state (terraform state pull > backup.tfstate) and how to confirm the state lock.
+3. The commands, in order, with what each one does.
+4. Verification: terraform plan should show no unintended changes. Tell me what to look for.
+5. Rollback: how to restore the backup if something goes wrong.
+Do not run any state-modifying command yourself; give me the commands to review.` },
+
+      /* ---- CI/CD ---- */
+      { title: 'Fix a failing pipeline', category: 'CI/CD', tags: ['ci','pipeline','debug'], long: ['logs'],
+        description: 'Find the first real error in a CI log, classify it and fix it (or de-flake it).',
+        body: `The CI/CD pipeline {{pipeline}} is failing. Here is the log:
+
+{{logs}}
+
+- Find the first real error (not the cascade after it) and quote the relevant lines.
+- Classify it: code or test failure, flaky test, dependency or registry issue, credentials or permissions, runner resource limits, or a config/syntax error.
+- Check whether it's related to recent changes in the pipeline definition or dependencies.
+- Give the fix. If it's flaky, show how to prove it and how to make it deterministic.
+- Tell me how to reproduce the failure locally if possible.` },
+
+      { title: 'Speed up a slow pipeline', category: 'CI/CD', tags: ['ci','performance','cache'],
+        description: 'Find where build time goes and rank caching/parallelism fixes by payoff.',
+        body: `Make the pipeline {{pipeline}} faster.
+
+1. Read the pipeline definition and recent run timings, and find where the time goes (setup, dependency install, build, tests, image build, deploy).
+2. Propose improvements ranked by time saved vs. effort: caching (dependencies, Docker layers, BuildKit cache mounts), parallel jobs and test sharding, skipping unchanged paths, smaller base images, splitting slow steps.
+3. For each one, estimate the saving and any risk (stale caches, flakiness).
+4. Show the concrete config diff for the top 3.
+Don't change behaviour: same artifacts, same checks.` },
+
+      { title: 'Harden a GitHub Actions workflow', category: 'CI/CD', tags: ['github-actions','security','supply-chain'],
+        description: 'SHA pinning, least-privilege permissions, script injection and risky triggers.',
+        body: `Security-review the GitHub Actions workflow at {{workflow_path}}.
+
+Check for:
+- Third-party actions pinned to a full commit SHA, not a tag
+- Least-privilege permissions: a top-level permissions block, write scopes only where needed
+- Script injection: untrusted input (PR titles, branch names, issue bodies) used directly in run steps
+- Dangerous triggers: pull_request_target or workflow_run checking out untrusted code
+- Secrets: not exposed to forks, never echoed, and OIDC instead of long-lived cloud keys where possible
+- Self-hosted runners exposed to public PRs; artifact and cache poisoning
+Output findings by severity, then the fixed YAML.` },
+
+      { title: 'Design a deploy pipeline', category: 'CI/CD', tags: ['cd','design','promotion'],
+        description: 'Build once, promote everywhere: gates, strategy, auto-rollback, OIDC.',
+        body: `Design a CI/CD pipeline for {{service}}, deploying to {{platform}}.
+
+Include:
+- Stages: lint, unit tests, build, security scans (dependencies, image, IaC), publishing an immutably versioned artifact, and deployment per environment
+- Promotion: the same artifact promoted dev → staging → prod, with gates and an approval for prod
+- Deployment strategy (rolling, blue/green or canary) with automated health checks and automatic rollback
+- Secrets handling and OIDC federation to the cloud
+- How to ship a hotfix and how to roll back
+Give a short diagram of the flow, then the pipeline config for the CI system this repo already uses (ask me if you can't tell which one).` },
+
+      /* ---- Observability ---- */
+      { title: 'PromQL from plain English', category: 'Observability', tags: ['promql','prometheus','query'],
+        description: 'Correct rate/histogram usage, explained, plus an alerting-rule variant.',
+        body: `Write a PromQL query that answers: {{question}}
+
+Available metrics and labels (if known): {{metrics}}
+
+- If the metric names are unknown, tell me how to discover them first (the /api/v1/label/__name__/values endpoint or a metrics explorer) and assume common conventions (http_requests_total, *_duration_seconds_bucket).
+- Use rate() for counters with a sensible range, histogram_quantile() over sum by (le) for latencies, and be careful with label aggregation.
+- Explain the query piece by piece.
+- Mention pitfalls: counter resets, a range too short for the scrape interval, high-cardinality labels.
+Also give a version suitable for an alerting rule, with a for: duration.` },
+
+      { title: 'Write a log query', category: 'Observability', tags: ['logql','logs','query'],
+        description: 'LogQL / CloudWatch / Splunk / ES query that filters cheaply, plus a chart variant.',
+        body: `Write a log query that answers: {{question}}
+
+Log system and the labels/fields available: {{log_system}}
+
+- Use the syntax of that system (LogQL, Elasticsearch/OpenSearch, CloudWatch Logs Insights, Splunk SPL or Datadog). If it's unclear, give LogQL and CloudWatch Logs Insights.
+- Filter on indexed labels first, then parse (json / logfmt / regex), then filter on parsed fields, to keep it cheap.
+- Include a variant that aggregates over time (count or rate by a key field) for a dashboard panel.
+- Explain each stage briefly.` },
+
+      { title: 'Define SLOs & burn-rate alerts', category: 'Observability', tags: ['slo','alerting','error-budget'],
+        description: 'User-centric SLIs, targets, error budget and multi-window burn-rate rules.',
+        body: `Help me define SLOs and alerting for {{service}}.
+
+Candidate SLIs or user journeys: {{journeys}}
+
+1. Pick 2–3 SLIs that reflect what users actually experience (availability, latency, freshness or correctness), with precise good/total event definitions.
+2. Propose SLO targets over a 28- or 30-day window, and express the error budget in minutes and in requests.
+3. Write multi-window, multi-burn-rate alerts (for example 14.4x over 1h/5m and 6x over 6h/30m for paging, 1x over 3d/6h for tickets) as Prometheus rules.
+4. Suggest an error budget policy: what happens when the budget is exhausted.
+5. List the recording rules needed to keep the queries cheap.` },
+
+      { title: 'Reduce alert noise', category: 'Observability', tags: ['alerting','on-call','noise'], long: ['alerts'],
+        description: 'Page / ticket / delete verdict per alert, with thresholds, grouping and runbooks.',
+        body: `These are our current alert rules and/or recent firing history:
+
+{{alerts}}
+
+Help me cut the noise without losing real signal:
+- Classify each alert: actionable and urgent (page), actionable but not urgent (ticket), or not actionable (delete it or turn it into a dashboard panel).
+- Find duplicates, symptom/cause overlaps, flapping alerts (missing for:, thresholds too tight), and cause-based alerts that should be user-facing symptom alerts instead.
+- Recommend a change per alert: new threshold or for: duration, grouping or inhibition rules, routing, or deletion.
+- Check that every paging alert has a runbook link and a clear owner.
+Output a table: alert | verdict | change | reason.` },
+
+      { title: 'Design an on-call dashboard', category: 'Observability', tags: ['grafana','dashboard','golden-signals'],
+        description: '"Is it healthy, and where is the problem?" in 10 seconds — panels, queries, JSON.',
+        body: `Design an on-call dashboard for {{service}} that answers "is it healthy, and if not, where is the problem?" within 10 seconds.
+
+- Top row: golden signals as users see them (request rate, error rate, latency p50/p95/p99, saturation) and SLO / error budget status.
+- Next rows: dependencies (databases, caches, queues, downstream APIs), then infrastructure (pods or instances, CPU, memory, restarts).
+- Deploy and incident annotations, and template variables (environment, region, instance).
+- For each panel: title, query (PromQL, or tell me which data source you assume), unit and threshold colours.
+Output it as a panel list first; if I confirm, generate the Grafana dashboard JSON.` },
+
+      /* ---- Security ---- */
+      { title: 'Least-privilege IAM/RBAC audit', category: 'Security', tags: ['iam','rbac','least-privilege'], long: ['policy'],
+        description: 'Wildcards, escalation paths and public access — with a tightened policy.',
+        body: `Audit these permissions for least privilege. Scope: {{scope}}
+
+{{policy}}
+
+- It may be AWS IAM, GCP IAM, Azure RBAC or Kubernetes RBAC; identify which.
+- Flag wildcards (actions or resources), admin-equivalent permissions, privilege-escalation paths (iam:PassRole, creating keys or roles, editing its own policies; Kubernetes escalate/bind/impersonate, pods/exec, reading secrets) and cross-account or public access.
+- For each finding: the risk, how it could be abused, and a narrower replacement.
+- Explain how to find which permissions are actually used (Access Analyzer, last-accessed data, audit logs) before removing anything.
+Output the tightened policy as well.` },
+
+      { title: 'Triage CVE scan results', category: 'Security', tags: ['cve','trivy','vulnerabilities'], long: ['findings'],
+        description: 'Group by fix, prioritise by reachability/KEV/EPSS, not just CVSS.',
+        body: `Triage these vulnerability scan results for {{target}}:
+
+{{findings}}
+
+- Deduplicate and group by package and by fix (one base-image bump often fixes dozens).
+- Prioritise by real risk, not just CVSS: is the vulnerable package loaded at runtime, is it reachable from the network, is there a known exploit (CISA KEV, EPSS), and is a fix available?
+- For each group: fix now / fix in the next release / accept with justification / false positive.
+- Give the concrete fix for the top items (version bumps, a base image change, or removing the package).
+Keep it short: a table, then the fix list.` },
+
+      { title: 'Hunt for leaked secrets', category: 'Security', tags: ['secrets','gitleaks','git-history'],
+        description: 'Scan working tree and git history, masked findings, rotate-first remediation.',
+        body: `Look for leaked secrets in {{path}}, including its git history.
+
+- Use gitleaks or trufflehog if available (give me the install command if not); otherwise search for high-risk patterns yourself: cloud keys, private keys, tokens, connection strings with passwords, .env files and kubeconfigs.
+- Include git history, not just the working tree, and check .gitignore for gaps.
+- Report each finding with file, commit, type and confidence, but mask the secret (show at most its first 4 characters).
+- For real findings: rotation steps come first (treat anything that was pushed as compromised), then how to remove it from history, then prevention (pre-commit hook, CI scanning, a secret manager).` },
+
+      { title: 'Harden a Dockerfile', category: 'Security', tags: ['docker','container','hardening'],
+        description: 'Minimal pinned base, multi-stage, non-root, no secrets in layers.',
+        body: `Review and harden the Dockerfile at {{dockerfile_path}}.
+
+- Base image: minimal (distroless, slim or alpine where appropriate) and pinned by digest
+- Multi-stage build so build tools and sources don't end up in the final image
+- Runs as a non-root USER, without unnecessary packages or setuid binaries
+- No secrets in layers (ARG, ENV or COPY of .env); use BuildKit secret mounts instead
+- Layer order for good caching, a .dockerignore, and an exec-form ENTRYPOINT with correct signal handling
+- A HEALTHCHECK where appropriate, and OCI labels
+Output the hardened Dockerfile and a short before/after summary of image size and risk.` },
+
+      /* ---- Cloud Cost ---- */
+      { title: 'Find idle & oversized resources', category: 'Cloud Cost', tags: ['finops','waste','rightsizing'],
+        description: 'Read-only waste hunt sorted by monthly savings — nothing gets deleted.',
+        body: `Find waste in {{cloud}} for {{scope}}, using read-only access.
+
+Look for:
+- Idle or oversized compute (low CPU/memory for 14+ days), and stopped instances still paying for disks
+- Unattached volumes, old snapshots, unused static IPs, idle load balancers and NAT gateways
+- Storage without lifecycle policies, logs kept forever, data-transfer hotspots
+- Missing commitment coverage (Savings Plans, reserved instances, committed-use discounts) for steady workloads
+For each item: resource, estimated monthly cost, evidence, recommended action and risk. Sort by savings. Don't delete or resize anything.` },
+
+      { title: 'Right-size K8s requests & limits', category: 'Cloud Cost', tags: ['kubernetes','resources','finops'],
+        description: 'Usage-based requests/limits per workload, capacity freed and YAML patches.',
+        body: `Right-size CPU and memory requests/limits for the workloads in namespace {{namespace}}.
+
+1. For each Deployment/StatefulSet, compare requests and limits with actual usage (p50, p95 and max over at least 7 days, from Prometheus or VPA recommendations if available).
+2. Recommend new values: requests near p95, memory limits with headroom above the max, and care with CPU limits (throttling).
+3. Estimate the cluster capacity freed (cores, GiB) and the cost impact.
+4. Flag risky workloads: JVM apps, bursty batch jobs, anything OOMKilled recently.
+Output a table and the YAML patches, but don't apply them.` },
+
+      { title: 'Explain a cost spike', category: 'Cloud Cost', tags: ['finops','billing','anomaly'],
+        description: 'Break down a bill increase and find the top 3 drivers with fixes.',
+        body: `Our cloud bill went up for {{service}} during {{period}}. Find out why.
+
+- Break the increase down by service, account/project, region, usage type and tag, and compare with the previous period.
+- Match the timing to deploys, traffic changes, new resources, autoscaling or data-transfer changes.
+- Distinguish a real usage increase, a pricing or discount change (for example expired commitments), and waste (forgotten resources, runaway logs, retry storms).
+- Give the top 3 drivers with numbers, and an action to reverse each one.
+Use read-only billing data (Cost Explorer, BigQuery billing export, Azure Cost Management).` },
+
+      /* ---- Postmortems & Docs ---- */
+      { title: 'Write a blameless postmortem', category: 'Postmortems & Docs', tags: ['postmortem','incident','rca'], long: ['notes'],
+        description: 'Impact, timeline, 5-whys and typed action items — inferences marked [VERIFY].',
+        body: `Write a blameless postmortem for: {{incident}}
+
+Notes, timeline and data I have:
+{{notes}}
+
+Structure:
+1. Summary (3–4 sentences: what happened, impact, duration, how it was resolved)
+2. Impact (users, requests, revenue, SLO budget consumed, with numbers where available)
+3. Timeline (UTC)
+4. Root cause and contributing factors (use 5 whys; focus on systems and processes, never individuals)
+5. What went well / what went poorly / where we got lucky
+6. Action items: each specific, with an owner placeholder, priority and type (prevent / detect / mitigate)
+Mark anything you inferred rather than read in the notes with [VERIFY].` },
+
+      { title: 'Shell history → runbook', category: 'Postmortems & Docs', tags: ['runbook','docs','history'], long: ['history'],
+        description: 'Clean a messy terminal session into a reusable, placeholder-driven runbook.',
+        body: `Turn this shell history into a reusable runbook for: {{task}}
+
+{{history}}
+
+- Remove dead ends, typos and repeated commands; keep the path that worked.
+- Replace hard-coded values (hosts, namespaces, IDs) with clearly named placeholders.
+- Structure: purpose, when to use it, prerequisites and access, steps (each with the command, what it does and the expected output), how to verify, how to roll back, and escalation.
+- Mark every step that changes state with ⚠️.
+- Point out any risky commands in the history that should be done differently.
+Output as Markdown.` },
+
+      { title: 'Write an ADR', category: 'Postmortems & Docs', tags: ['adr','architecture','decision'],
+        description: 'Architecture Decision Record weighing options on operational cost.',
+        body: `Write an Architecture Decision Record for: {{decision}}
+
+Options under consideration: {{options}}
+
+Structure: title, status (proposed), context (the problem and constraints), options considered with pros and cons, decision, consequences (positive, negative and follow-up work), and how we'll know if it was the wrong call.
+Compare the options on operational cost: on-call burden, failure modes, observability, security, cost, lock-in and the team's skills.
+If key context is missing, ask me up to 3 questions first. Keep it under 2 pages.` },
+
+      { title: 'On-call onboarding guide', category: 'Postmortems & Docs', tags: ['onboarding','docs','on-call'],
+        description: 'Explore a repo and write the ops guide a new on-call engineer needs.',
+        body: `Explore this repository and write an operational onboarding guide for {{service}}, aimed at a new on-call engineer.
+
+Cover:
+- What it does, who depends on it and what it depends on (with a simple diagram)
+- How it's built, deployed and configured (environments, config sources, feature flags)
+- Where to find its logs, metrics, dashboards and traces
+- Common alerts and failure modes, and how to handle each one
+- How to run it locally, deploy it and roll it back
+- Owners and escalation paths (leave placeholders where you can't tell)
+Only state what you can verify from the code and config, and list open questions at the end.` },
+
+      /* ---- Scripting ---- */
+      { title: 'Harden a bash script', category: 'Scripting', tags: ['bash','shellcheck','hardening'],
+        description: 'shellcheck-clean, strict mode, --help, --dry-run, safe cleanup.',
+        body: `Review and harden the bash script at {{script_path}}.
+
+- Run shellcheck if available and fix every warning.
+- Add set -euo pipefail (and explain where it changes behaviour), quote all variables, and prefer [[ ]] and $(...).
+- Add a usage/--help message, argument validation, a --dry-run flag, and clear error messages on stderr with non-zero exit codes.
+- Make it safe to re-run: a cleanup trap, mktemp for temporary files, checks before destructive operations, and no rm -rf on a possibly empty variable.
+- Keep it portable (state any bash 4+ or GNU-only assumptions) and readable.
+Show a summary of the changes, then the full script.` },
+
+      { title: 'One-liner → reusable script', category: 'Scripting', tags: ['bash','script','refactor'],
+        description: 'Explain a one-liner, then turn it into a parameterised, safe script.',
+        body: `Turn this one-liner into a reusable, well-behaved script:
+
+{{one_liner}}
+
+Purpose: {{purpose}}
+
+- First explain what the one-liner does step by step, including any hidden risks.
+- Write the script with arguments instead of hard-coded values, --help, input validation and set -euo pipefail.
+- Add a --dry-run mode if it changes anything, and log what it's doing.
+- Handle edge cases: no results, spaces in filenames, missing tools (check with command -v).
+Use bash unless Python is clearly the better fit; say which you chose and why.` },
+
+      { title: 'Explain this command or config', category: 'Scripting', tags: ['explain','learn','review'], long: ['snippet'],
+        description: 'Piece-by-piece explanation with risks and a safer alternative.',
+        body: `Explain this command, config or code the way a senior engineer would explain it to a teammate:
+
+{{snippet}}
+
+- Go through it piece by piece: what each flag, field or stage does.
+- What it does overall, and when you'd use it.
+- Risks: anything destructive, insecure, slow or non-portable, with a safer alternative.
+- What I'd need to change to adapt it to a different environment.
+Be concise and skip basics I didn't ask about.` },
     ];
   </script>
 </body>

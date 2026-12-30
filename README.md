@@ -1,6 +1,6 @@
 # OpsDeck — Terminal & DevOps Cheat-Sheet & Command Generator
 
-A sleek, **single-file**, 100% client-side DevOps cheat-sheet and interactive CLI command generator.
+A sleek, **single-file**, 100% client-side DevOps cheat-sheet, interactive CLI command generator and **DevOps/SRE prompt library** for Claude Code and other AI assistants.
 No backend, no build step, no telemetry — open `index.html` and go. Works fully offline.
 
 **🌐 Live:** [opsdeck.nikunjvasava.me](https://opsdeck.nikunjvasava.me) · **Repo:** [nikunj-sh/opsdeck](https://github.com/nikunj-sh/opsdeck)
@@ -27,6 +27,15 @@ High-value, one-click-copy commands for Linux I/O & process triage, Docker house
 
 ### ⭐ Custom snippets
 Add your own commands — saved to `localStorage`, private to your browser, and included in search.
+
+### 🪄 DevOps/SRE prompt library
+Switch to **Prompts** (top-left toggle, remembered between visits) for 39 day-to-day prompts:
+**Incident Response · Kubernetes · IaC (Terraform / Helm) · CI/CD · Observability · Security · Cloud Cost · Postmortems & Docs · Scripting**.
+- **Fill-in fields** — `{{pod}}`, `{{namespace}}`, `{{logs}}`… become inputs with a live preview (filled values in blue, blanks in amber).
+- **Copy prompt** — the filled-in text, ready for Claude Code, Claude.ai, Copilot, ChatGPT or anything else.
+- **Copy as Claude Code command** (✱ button) — copies a shell one-liner that writes `.claude/commands/<slug>.md`. Run it in your repo, then use e.g. `/debug-crashloopbackoff my-pod my-ns`. Short fields become `$1`, `$2`…; long fields (logs, plans) are left for the agent to gather itself.
+- **Safety guardrails** (on by default) — appends read-only-first rules: show commands before running, ask before mutating anything, never print secrets.
+- **Your prompts** — add your own with `{{fields}}`, saved to `localStorage` and included in search.
 
 ## Run it
 
